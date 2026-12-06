@@ -25,6 +25,7 @@ jobs:
       - msrv
       - android
       - wasm
+      - wasm64
       - docs
     steps:
       - run: exit 0
@@ -73,6 +74,7 @@ jobs:
           - windows / stable-i686-msvc
           - windows / stable-aarch64-msvc
           - windows / stable-x86_64-gnu
+          - windows / stable-i686-gnu
           - "feat.: default-tls disabled"
           - "feat.: rustls"
           - "feat.: rustls-no-provider"
@@ -129,6 +131,13 @@ jobs:
             package_name: mingw-w64-x86_64-gcc
             mingw64_path: "C:\\msys64\\mingw64\\bin"
             aws_lc_sys_prebuilt_nasm: 1
+          - name: windows / stable-i686-gnu
+            os: windows-latest
+            rust: stable-i686-pc-windows-gnu
+            target: i686-pc-windows-gnu
+            features: "--no-default-features --features blocking,gzip,brotli,zstd,deflate,query,form,json,multipart,stream,native-tls,http2"
+            package_name: mingw-w64-i686-gcc
+            mingw64_path: "C:\\msys64\\mingw32\\bin"
 
           - name: "feat.: default-tls disabled"
             features: "--no-default-features"
@@ -183,7 +192,7 @@ jobs:
           toolchain: ${{ matrix.rust || 'stable' }}
           targets: ${{ matrix.target }}
 
-      - name: Add MinGW to PATH
+      - name: Add mingw-w64 to path for i686-gnu
         run: |
           echo "${{ matrix.mingw64_path }}" >> $GITHUB_PATH
           echo "C:\msys64\usr\bin" >> $GITHUB_PATH
@@ -321,6 +330,7 @@ jobs:
       - name: Resolve MSRV aware dependencies
         run: |
           cargo update
+          cargo update yoke-derive --precise 0.8.2
         env:
           CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
 
@@ -388,3 +398,33 @@ jobs:
 
       - name: Wasm-pack test chrome
         run: wasm-pack test --headless --chrome
+
+  wasm64:
+    name: WASM64
+    needs: [style]
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install rust
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+
+      - name: Check
+        run: cargo check -Zbuild-std=std,panic_abort --target wasm64-unknown-unknown
+
+      - name: Check cookies
+        run: cargo check -Zbuild-std=std,panic_abort --target wasm64-unknown-unknown --features cookies
+
+      - name: Install wasm-pack
+        run: curl https://wasm-bindgen.github.io/wasm-pack/installer/init.sh -sSf | sh
+
+      - name: Wasm-pack test firefox
+        run: wasm-pack test --headless --firefox -- --target wasm64-unknown-unknown -Zbuild-std=std,panic_abort
+
+      - name: Wasm-pack test chrome
+        run: wasm-pack test --headless --chrome -- --target wasm64-unknown-unknown -Zbuild-std=std,panic_abort
